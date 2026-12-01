@@ -1,0 +1,64 @@
+use actix_web::dev::Server;
+use {{ crate_name }}::configuration::{DatabaseSettings, get_configuration};
+use {{ crate_name }}::startup::Application;
+use sqlx::{AssertSqlSafe, Connection, PgConnection, PgPool};
+
+pub struct TestApp {
+    pub address: String,
+    pub server: Server,
+    pub pool: PgPool,
+}
+
+impl TestApp {
+
+    pub fn route(&self, path: &str) -> String {
+        format!("{}{}", self.address, path)
+    }
+}
+
+pub async fn spawn_app() -> TestApp {
+        
+    let config = {
+        let mut config = get_configuration().expect("failed to get configuration");
+        config.database.database_name = uuid::Uuid::now_v7().to_string();
+        config.application.port = 0;
+        config
+    };
+
+    let pool = configure_database(&config.database).await;
+    let app = Application::build(config).await;
+    let address = format!("http://127.0.0.1:{}", app.port);
+    let server = app.server;
+
+    TestApp {
+        address,
+        server,
+        pool,
+    }
+}
+
+async fn configure_database(config: &DatabaseSettings) -> PgPool {
+
+    let mut connection = PgConnection::connect_with(&config.without_db())
+        .await
+        .expect("failed to connect to database");
+
+    let query = format!("CREATE DATABASE {}", config.database_name);
+
+    sqlx::query(AssertSqlSafe(query))
+        .execute(&mut connection)
+        .await
+        .expect("failed to create test database");
+
+    let pool = PgPool::connect_with(config.with_db())
+        .await
+        .expect("failed to create database pool");
+
+    sqlx::migrate!("./migrations")
+        .run(&pool)
+        .await
+        .expect("failed to run migrations on test database");
+
+    pool
+
+}
