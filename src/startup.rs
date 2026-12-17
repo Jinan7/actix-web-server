@@ -2,7 +2,7 @@ use std::net::TcpListener;
 
 use actix_web::{App, HttpServer, dev::Server, web};
 
-use crate::{configuration::Settings, routes::healh_check};
+use crate::{configuration::Settings, routes::health_check};
 
 pub struct Application {
     pub port: u16,
@@ -10,7 +10,7 @@ pub struct Application {
 }
 
 impl Application {
-    pub fn build( config: Settings ) -> Self {
+    pub async fn build( config: Settings ) -> Self {
 
         let listener = TcpListener::bind(format!("{}:{}", config.application.host, config.application.port))
             .expect("failed to create tcp listener");
@@ -37,7 +37,7 @@ pub fn run(listener: TcpListener ) -> Server {
     HttpServer::new(
         || {
             App::new()
-                .route("/healh_check", web::get().to(healh_check))            
+                .route("/health_check", web::get().to(health_check))            
         }
     )
     .listen(listener)
