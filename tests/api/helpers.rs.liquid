@@ -20,7 +20,7 @@ pub async fn spawn_app() -> TestApp {
         
     let config = {
         let mut config = get_configuration().expect("failed to get configuration");
-        config.database.database_name = uuid::Uuid::now_v7().to_string();
+        config.database.database_name = uuid::Uuid::new_v4().to_string();
         config.application.port = 0;
         config
     };
